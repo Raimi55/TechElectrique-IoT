@@ -1,0 +1,20 @@
+{
+  "name": "techelectrique-iot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dashboard IoT TechElectrique avec backend MQTT sécurisé",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env backend/server.js",
+    "dev": "node --env-file-if-exists=.env --watch backend/server.js",
+    "test": "node --test backend/app.test.js"
+  },
+  "engines": {
+    "node": ">=22.9"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "mqtt": "^5.14.1",
+    "ws": "^8.18.3"
+  }
+}

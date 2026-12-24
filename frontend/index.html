@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1220">
+    <title>TechElectrique | IoT Dashboard</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #0b1220;
+            color: white;
+            min-height: 100vh;
+        }
+
+        header {
+            padding: 25px;
+            background: #111c30;
+            border-bottom: 1px solid #26364f;
+            text-align: center;
+        }
+
+        header h1 {
+            color: #36b7ff;
+            margin-bottom: 8px;
+        }
+
+        header p {
+            color: #aabbd0;
+            line-height: 1.5;
+        }
+
+        main {
+            max-width: 1080px;
+            margin: 35px auto;
+            padding: 15px;
+        }
+
+        .connection {
+            background: #14243a;
+            padding: 18px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            border: 1px solid #263b58;
+        }
+
+        .status {
+            color: #ffbf47;
+            font-weight: bold;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: #14243a;
+            padding: 25px;
+            border-radius: 15px;
+            border: 1px solid #263b58;
+            text-align: center;
+        }
+
+        .card h2 {
+            color: #36b7ff;
+            margin-bottom: 20px;
+        }
+
+        .value {
+            font-size: 42px;
+            font-weight: bold;
+            margin: 15px 0;
+        }
+
+        .percentage-value {
+            color: #36b7ff;
+            font-size: clamp(48px, 7vw, 72px);
+            margin-bottom: 4px;
+        }
+
+        .unit {
+            color: #aabbd0;
+        }
+
+        .progress {
+            width: 100%;
+            height: 15px;
+            background: #26364f;
+            border-radius: 20px;
+            overflow: hidden;
+            margin-top: 20px;
+        }
+
+        .progress-bar {
+            width: 0%;
+            height: 100%;
+            background: #36b7ff;
+            transition: width 0.3s;
+        }
+
+        .buttons {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 25px;
+        }
+
+        button {
+            padding: 14px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            color: white;
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .on {
+            background: #16a34a;
+        }
+
+        .off {
+            background: #dc2626;
+        }
+
+        .led-state {
+            font-size: 20px;
+            margin-top: 20px;
+            min-height: 24px;
+            line-height: 1.5;
+        }
+
+        .last-updated {
+            margin-top: 18px;
+            font-size: 14px;
+        }
+
+        @media (max-width: 520px) {
+            header {
+                padding: 22px 15px;
+            }
+
+            main {
+                margin: 20px auto;
+                padding: 12px;
+            }
+
+            .connection,
+            .card {
+                padding: 19px;
+            }
+
+            .buttons {
+                gap: 10px;
+            }
+
+            button {
+                flex: 1;
+                padding: 14px 10px;
+            }
+        }
+
+        footer {
+            text-align: center;
+            padding: 30px;
+            color: #8094ad;
+        }
+    </style>
+    <script src="config.js"></script>
+</head>
+<body>
+    <header>
+        <h1>TechElectrique</h1>
+        <p>L’énergie du savoir, la maîtrise du courant</p>
+        <p>Tableau de bord IoT – ESP32</p>
+    </header>
+
+    <main>
+        <section class="connection" aria-live="polite">
+            <div>Passerelle IoT : TechElectrique</div>
+            <div id="status" class="status">● Connexion au service...</div>
+        </section>
+
+        <section class="grid">
+            <div class="card">
+                <h2>Potentiomètre</h2>
+                <div class="value" id="raw">---</div>
+                <div class="unit">Valeur analogique / 4095</div>
+                <div
+                    class="progress"
+                    role="progressbar"
+                    aria-label="Position du potentiomètre"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow="0"
+                >
+                    <div class="progress-bar" id="bar"></div>
+                </div>
+                <div class="value percentage-value" id="percent">--- %</div>
+                <div class="unit">Position du potentiomètre</div>
+                <div class="unit last-updated" id="lastUpdated">Aucune mesure reçue</div>
+            </div>
+
+            <div class="card">
+                <h2>Commande LED</h2>
+                <div class="led-state" id="ledState" aria-live="polite">État inconnu</div>
+                <div class="buttons">
+                    <button class="on" id="btnOn" type="button" disabled>ALLUMER</button>
+                    <button class="off" id="btnOff" type="button" disabled>ÉTEINDRE</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>TechElectrique © 2026</footer>
+
+    <script>
+        const statusElement = document.getElementById("status");
+        const btnOn = document.getElementById("btnOn");
+        const btnOff = document.getElementById("btnOff");
+        const ledState = document.getElementById("ledState");
+        const progress = document.querySelector(".progress");
+        let mqttConnected = false;
+        let reconnectDelay = 1000;
+        let reconnectTimer;
+
+        function updateConnection(message, color, connected) {
+            statusElement.textContent = `● ${message}`;
+            statusElement.style.color = color;
+            mqttConnected = connected;
+            btnOn.disabled = !connected;
+            btnOff.disabled = !connected;
+        }
+
+        function getWebSocketUrl() {
+            const configuredUrl = window.TECH_ELECTRIQUE_CONFIG?.webSocketUrl;
+            if (configuredUrl) {
+                const parsedUrl = new URL(configuredUrl);
+                const expectedProtocol =
+                    window.location.protocol === "https:" ? "wss:" : "ws:";
+                if (
+                    parsedUrl.protocol !== expectedProtocol ||
+                    parsedUrl.pathname !== "/ws" ||
+                    parsedUrl.search ||
+                    parsedUrl.hash ||
+                    parsedUrl.username ||
+                    parsedUrl.password
+                ) {
+                    throw new Error(
+                        "L’adresse WebSocket doit utiliser le protocole sécurisé attendu et le chemin /ws."
+                    );
+                }
+                return parsedUrl.toString();
+            }
+
+            const localHosts = ["localhost", "127.0.0.1", "::1"];
+            if (!localHosts.includes(window.location.hostname)) {
+                throw new Error(
+                    "L’adresse WSS du backend doit être renseignée dans config.js."
+                );
+            }
+            const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+            return `${protocol}//${window.location.host}/ws`;
+        }
+
+        function connect() {
+            updateConnection("Connexion au service...", "#ffbf47", false);
+
+            let socket;
+            try {
+                socket = new WebSocket(getWebSocketUrl());
+            } catch (error) {
+                console.error("URL WebSocket invalide :", error);
+                updateConnection(error.message, "#ef4444", false);
+                return;
+            }
+
+            socket.addEventListener("open", () => {
+                reconnectDelay = 1000;
+                updateConnection(
+                    "Backend connecté, vérification du broker...",
+                    "#ffbf47",
+                    false
+                );
+            });
+
+            socket.addEventListener("message", (event) => {
+                let message;
+                try {
+                    message = JSON.parse(event.data);
+                } catch (error) {
+                    console.error("Message du serveur invalide :", error);
+                    return;
+                }
+
+                if (message.type === "status") {
+                    const connected = message.status === "connected";
+                    const statusMessages = {
+                        connected: "Connecté à EMQX",
+                        connecting: "Connexion à EMQX...",
+                        reconnecting: "Reconnexion à EMQX...",
+                        disconnected: "Broker MQTT indisponible"
+                    };
+                    const statusColors = {
+                        connected: "#22c55e",
+                        connecting: "#ffbf47",
+                        reconnecting: "#ffbf47",
+                        disconnected: "#ef4444"
+                    };
+                    updateConnection(
+                        statusMessages[message.status] || "État du broker inconnu",
+                        statusColors[message.status] || "#ef4444",
+                        connected
+                    );
+                    return;
+                }
+
+                if (message.type === "potentiometer") {
+                    const raw = Number(message.data?.raw);
+                    const percent = Number(message.data?.percent);
+                    if (!Number.isInteger(raw) || !Number.isFinite(percent)) {
+                        return;
+                    }
+
+                    const boundedPercent = Math.max(0, Math.min(100, percent));
+                    document.getElementById("raw").textContent = raw;
+                    document.getElementById("percent").textContent =
+                        `${boundedPercent.toFixed(1)} %`;
+                    document.getElementById("bar").style.width =
+                        `${boundedPercent}%`;
+                    progress.setAttribute("aria-valuenow", boundedPercent.toFixed(1));
+                    document.getElementById("lastUpdated").textContent =
+                        `Dernière mise à jour : ${new Date().toLocaleTimeString("fr-FR")}`;
+                    return;
+                }
+
+                if (message.type === "command_result") {
+                    ledState.textContent = message.ok
+                        ? `${message.message} (état de la LED non confirmé)`
+                        : message.message;
+                    return;
+                }
+
+                if (message.type === "error") {
+                    ledState.textContent = message.message;
+                }
+            });
+
+            socket.addEventListener("error", (error) => {
+                console.error("Erreur WebSocket :", error);
+            });
+
+            socket.addEventListener("close", () => {
+                updateConnection("Hors ligne — reconnexion...", "#ef4444", false);
+                scheduleReconnect();
+            });
+
+            function scheduleReconnect() {
+                window.clearTimeout(reconnectTimer);
+                reconnectTimer = window.setTimeout(connect, reconnectDelay);
+                reconnectDelay = Math.min(reconnectDelay * 2, 15000);
+            }
+
+            function sendCommand(value) {
+                if (mqttConnected && socket.readyState === WebSocket.OPEN) {
+                    ledState.textContent = "Commande en cours...";
+                    socket.send(JSON.stringify({ type: "command", value }));
+                }
+            }
+
+            btnOn.onclick = () => sendCommand("ON");
+            btnOff.onclick = () => sendCommand("OFF");
+        }
+
+        connect();
+    </script>
+</body>
+</html>
